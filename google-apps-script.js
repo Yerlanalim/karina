@@ -60,12 +60,11 @@ function doPost(e) {
         'ФИО',
         'Email',
         'Телефон',
-        'Источник',
-        'User Agent'
+        'Источник'
       ]);
       
       // Форматируем заголовки
-      const headerRange = sheet.getRange(1, 1, 1, 6);
+      const headerRange = sheet.getRange(1, 1, 1, 5);
       headerRange.setBackground('#d4af37');
       headerRange.setFontColor('#ffffff');
       headerRange.setFontWeight('bold');
@@ -79,7 +78,6 @@ function doPost(e) {
       sheet.setColumnWidth(3, 200); // Email
       sheet.setColumnWidth(4, 150); // Телефон
       sheet.setColumnWidth(5, 100); // Источник
-      sheet.setColumnWidth(6, 300); // User Agent
     }
     
     // Форматируем timestamp для читабельности
@@ -87,14 +85,16 @@ function doPost(e) {
       ? formatTimestamp(data.timestamp)
       : Utilities.formatDate(new Date(), 'Asia/Almaty', 'dd.MM.yyyy HH:mm:ss');
     
+    // Подготовка телефона: защищаем от интерпретации как формулы в Google Sheets
+    const safePhone = sanitizeForSheets(data.phone || '');
+
     // Добавляем новую строку с данными
     sheet.appendRow([
       timestamp,
       data.fullName || '',
       data.email || '',
-      data.phone || '',
-      data.source || 'website',
-      data.userAgent || ''
+      safePhone,
+      data.source || 'website'
     ]);
     
     // Отправляем уведомление на email (опционально)
@@ -144,6 +144,21 @@ function formatTimestamp(isoString) {
   } catch (e) {
     return isoString;
   }
+}
+
+/**
+ * Защита от формульной интерпретации и ошибок #ERROR!
+ * Добавляем ведущий апостроф для значений, которые Sheets может трактовать как формулу.
+ */
+function sanitizeForSheets(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+
+  if (/^[=+\-@]/.test(text)) {
+    return "'" + text;
+  }
+
+  return text;
 }
 
 /**
